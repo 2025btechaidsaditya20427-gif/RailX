@@ -1,13 +1,14 @@
 const express = require('express');
 const cors = require('cors');
-const sqlite3 = require('sqlite3');
-const { open } = require('sqlite');
+const fs = require('fs');
+const initSqlJs = require('sql.js');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 const JWT_SECRET = process.env.JWT_SECRET || 'railx_super_secret_key_2026';
+
 app.use(cors());
 app.use(express.json());
 
@@ -31,10 +32,49 @@ const STATIONS = [
 ];
 
 async function initDB() {
-  db = await open({
-    filename: './railx.db',
-    driver: sqlite3.Database,
-  });
+  const SQL = await initSqlJs();
+  const dbPath = './railx.db';
+  const fileBuffer = fs.existsSync(dbPath) ? fs.readFileSync(dbPath) : null;
+  const rawDb = fileBuffer ? new SQL.Database(fileBuffer) : new SQL.Database();
+
+  const persist = () => {
+    const data = rawDb.export();
+    fs.writeFileSync(dbPath, Buffer.from(data));
+  };
+
+  db = {
+    async exec(sql) {
+      rawDb.exec(sql);
+      persist();
+    },
+    async get(sql, params = []) {
+      const stmt = rawDb.prepare(sql);
+      stmt.bind(params.map((p) => (p === undefined ? null : p)));
+      const row = stmt.step() ? stmt.getAsObject() : undefined;
+      stmt.free();
+      return row;
+    },
+    async all(sql, params = []) {
+      const stmt = rawDb.prepare(sql);
+      stmt.bind(params.map((p) => (p === undefined ? null : p)));
+      const rows = [];
+      while (stmt.step()) {
+        rows.push(stmt.getAsObject());
+      }
+      stmt.free();
+      return rows;
+    },
+    async run(sql, params = []) {
+      rawDb.run(
+        sql,
+        params.map((p) => (p === undefined ? null : p))
+      );
+      const res = rawDb.exec('SELECT last_insert_rowid() AS id');
+      const lastID = res[0]?.values?.[0]?.[0] || 0;
+      persist();
+      return { lastID };
+    },
+  };
 
   await db.exec('PRAGMA foreign_keys = ON;');
 
