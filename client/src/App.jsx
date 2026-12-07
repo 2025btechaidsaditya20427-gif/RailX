@@ -61,6 +61,10 @@ function App() {
   const [liveTrain, setLiveTrain] = useState(null);
   const [liveProgress, setLiveProgress] = useState(38);
   const [liveDelayMins, setLiveDelayMins] = useState(0);
+  // Coach Position & Platform Rake Guide Modal
+  const [rakeTrain, setRakeTrain] = useState(null);
+  const [selectedCoach, setSelectedCoach] = useState('');
+  const [reverseDirection, setReverseDirection] = useState(false);
   // Multi-Passenger + Payment Modal
   const [bookingContext, setBookingContext] = useState(null);
   const [bookingStep, setBookingStep] = useState(1);
@@ -675,6 +679,39 @@ function App() {
                             <button
                       type="button"
                       onClick={() => {
+                        setRakeTrain(train);
+                        const firstClass = train.classes?.[0]?.type || 'B1';
+                        const defaultMap = {
+                          '1A': 'H1',
+                          '2A': 'A1',
+                          '3A': 'B1',
+                          SL: 'S1',
+                          CC: 'C1',
+                          EC: 'E1',
+                          '2S': 'D1',
+                        };
+                        setSelectedCoach(defaultMap[firstClass] || 'B1');
+                        setReverseDirection(false);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(245, 158, 11, 0.45)',
+                        background: 'rgba(245, 158, 11, 0.12)',
+                        color: '#fbbf24',
+                        fontWeight: 600,
+                        fontSize: '0.85rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🧭 Coach Position
+                    </button>
+                            <button
+                      type="button"
+                      onClick={() => {
                         setLiveTrain(train);
                         setLiveProgress(38);
                         setLiveDelayMins(
@@ -1221,8 +1258,302 @@ function App() {
           );
         })()}
 
+      );
+        })()}
+
+      {/* COACH POSITION & PLATFORM RAKE GUIDE MODAL */}
+      {rakeTrain &&
+        (() => {
+          const availableTypes = (rakeTrain.classes || []).map((c) => c.type);
+          const buildRake = () => {
+            if (rakeTrain.trainType === 'VANDE BHARAT') {
+              return [
+                { code: 'ENG', label: 'Nose Engine', type: 'LOCO' },
+                { code: 'C1', label: 'AC Chair Car', type: 'CC' },
+                { code: 'C2', label: 'AC Chair Car', type: 'CC' },
+                { code: 'C3', label: 'AC Chair Car', type: 'CC' },
+                { code: 'E1', label: 'Executive', type: 'EC' },
+                { code: 'E2', label: 'Executive', type: 'EC' },
+                { code: 'C4', label: 'AC Chair Car', type: 'CC' },
+                { code: 'C5', label: 'AC Chair Car', type: 'CC' },
+                { code: 'C6', label: 'AC Chair Car', type: 'CC' },
+                { code: 'C7', label: 'AC Chair Car', type: 'CC' },
+              ];
+            }
+
+            const rake = [{ code: 'ENG', label: 'Locomotive', type: 'LOCO' }];
+            if (rakeTrain.trainType !== 'SHATABDI') {
+              rake.push({ code: 'SLR', label: 'Guard / Luggage', type: 'GEN' });
+              rake.push({ code: 'GS1', label: 'General Unreserved', type: 'GEN' });
+            } else {
+              rake.push({ code: 'EOG', label: 'Power Car', type: 'GEN' });
+            }
+
+            if (availableTypes.includes('1A')) {
+              rake.push({ code: 'H1', label: 'First AC (1A)', type: '1A' });
+            }
+            if (availableTypes.includes('2A')) {
+              rake.push({ code: 'A1', label: 'AC 2 Tier (2A)', type: '2A' });
+              rake.push({ code: 'A2', label: 'AC 2 Tier (2A)', type: '2A' });
+            }
+            if (availableTypes.includes('3A')) {
+              rake.push({ code: 'B1', label: 'AC 3 Tier (3A)', type: '3A' });
+              rake.push({ code: 'B2', label: 'AC 3 Tier (3A)', type: '3A' });
+              rake.push({ code: 'B3', label: 'AC 3 Tier (3A)', type: '3A' });
+            }
+            if (availableTypes.includes('EC')) {
+              rake.push({ code: 'E1', label: 'Executive Chair (EC)', type: 'EC' });
+            }
+            if (availableTypes.includes('CC')) {
+              rake.push({ code: 'C1', label: 'AC Chair Car (CC)', type: 'CC' });
+              rake.push({ code: 'C2', label: 'AC Chair Car (CC)', type: 'CC' });
+              rake.push({ code: 'C3', label: 'AC Chair Car (CC)', type: 'CC' });
+            }
+
+            if (rake.length > 5) {
+              rake.push({ code: 'PC', label: 'Pantry Car', type: 'PANTRY' });
+            }
+
+            if (availableTypes.includes('SL')) {
+              rake.push({ code: 'S1', label: 'Sleeper (SL)', type: 'SL' });
+              rake.push({ code: 'S2', label: 'Sleeper (SL)', type: 'SL' });
+              rake.push({ code: 'S3', label: 'Sleeper (SL)', type: 'SL' });
+              rake.push({ code: 'S4', label: 'Sleeper (SL)', type: 'SL' });
+            }
+            if (availableTypes.includes('2S')) {
+              rake.push({ code: 'D1', label: 'Second Sitting (2S)', type: '2S' });
+              rake.push({ code: 'D2', label: 'Second Sitting (2S)', type: '2S' });
+            }
+
+            rake.push({ code: 'GS2', label: 'General Unreserved', type: 'GEN' });
+            rake.push({ code: 'EOG', label: 'Rear Power Car', type: 'GEN' });
+            return rake;
+          };
+
+          const baseRake = buildRake();
+          const displayRake = reverseDirection ? [...baseRake].reverse() : baseRake;
+          const engineIdx = baseRake.findIndex((c) => c.code === selectedCoach);
+          const posFromEngine = engineIdx > 0 ? engineIdx : 1;
+          const metersFromEngine = posFromEngine * 24;
+          const ratio = posFromEngine / Math.max(1, baseRake.length - 1);
+          const platformZone =
+            ratio <= 0.35
+              ? 'Front Zone (Near North Foot Overbridge)'
+              : ratio <= 0.7
+              ? 'Middle Zone (Near Main Escalator & Lift)'
+              : 'Rear Zone (Near South Exit / Parcel Office)';
+          const activeCoachObj = baseRake.find((c) => c.code === selectedCoach) || baseRake[1];
+
+          return (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setRakeTrain(null)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(2, 6, 23, 0.8)',
+                backdropFilter: 'blur(6px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+                zIndex: 1000,
+              }}
+            >
+              <div
+                style={{
+                  background: '#0f172a',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
+                  borderRadius: '16px',
+                  width: '100%',
+                  maxWidth: '680px',
+                  maxHeight: '88vh',
+                  overflowY: 'auto',
+                  padding: '22px',
+                  color: '#f8fafc',
+                  boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                  <div>
+                    <span
+                      style={{
+                        background: 'rgba(245, 158, 11, 0.16)',
+                        color: '#fbbf24',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        padding: '3px 9px',
+                        borderRadius: '6px',
+                      }}
+                    >
+                      PLATFORM COACH LOCATOR • {rakeTrain.number}
+                    </span>
+                    <h3 style={{ margin: '8px 0 2px', fontSize: '1.2rem' }}>{rakeTrain.name}</h3>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8' }}>
+                      Tap any coach below to see its exact halting spot on the platform
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRakeTrain(null)}
+                    style={{
+                      background: 'rgba(148, 163, 184, 0.12)',
+                      border: 'none',
+                      color: '#cbd5e1',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '1rem',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '16px',
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(37,99,235,0.15))',
+                    border: '1px solid rgba(245,158,11,0.35)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>SELECTED COACH</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fbbf24' }}>
+                      {activeCoachObj?.code}{' '}
+                      <span style={{ fontSize: '0.82rem', fontWeight: 500, color: '#e2e8f0' }}>
+                        ({activeCoachObj?.label})
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>POSITION FROM ENGINE</div>
+                    <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
+                      Coach #{posFromEngine} (~{metersFromEngine}m)
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>BOARDING ZONE</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#34d399' }}>
+                      {platformZone}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '14px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                    fontSize: '0.8rem',
+                    color: '#94a3b8',
+                  }}
+                >
+                  <span>
+                    Train Direction:{' '}
+                    <strong style={{ color: '#e2e8f0' }}>
+                      {reverseDirection ? 'Guard ← Engine (Right to Left)' : 'Engine → Guard (Left to Right)'}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReverseDirection((r) => !r)}
+                    style={{
+                      background: '#1e293b',
+                      border: '1px solid rgba(148,163,184,0.3)',
+                      color: '#f8fafc',
+                      padding: '5px 10px',
+                      borderRadius: '7px',
+                      fontSize: '0.76rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⇄ Flip Platform Direction
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '16px 12px',
+                    background: '#020617',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(148,163,184,0.16)',
+                    overflowX: 'auto',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'max-content' }}>
+                    {displayRake.map((coach) => {
+                      const isEngine = coach.type === 'LOCO';
+                      const isSelected = coach.code === selectedCoach;
+                      return (
+                        <button
+                          key={coach.code}
+                          type="button"
+                          disabled={isEngine}
+                          onClick={() => setSelectedCoach(coach.code)}
+                          style={{
+                            minWidth: isEngine ? '64px' : '54px',
+                            height: '58px',
+                            borderRadius: isEngine ? '12px 6px 6px 12px' : '7px',
+                            border: isSelected
+                              ? '2px solid #fbbf24'
+                              : isEngine
+                              ? '1px solid #ef4444'
+                              : '1px solid rgba(148,163,184,0.28)',
+                            background: isSelected
+                              ? 'rgba(245, 158, 11, 0.25)'
+                              : isEngine
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : '#1e293b',
+                            color: isSelected ? '#fde68a' : isEngine ? '#fca5a5' : '#e2e8f0',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: isEngine ? 'default' : 'pointer',
+                            transform: isSelected ? 'translateY(-4px)' : 'none',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <span style={{ fontWeight: 800, fontSize: '0.85rem' }}>
+                            {isEngine ? '🚂 ENG' : coach.code}
+                          </span>
+                          <span style={{ fontSize: '0.62rem', opacity: 0.8 }}>{coach.type}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: '10px',
+                      borderTop: '3px dashed #fbbf24',
+                      paddingTop: '6px',
+                      textAlign: 'center',
+                      fontSize: '0.72rem',
+                      letterSpacing: '0.12em',
+                      color: '#94a3b8',
+                    }}
+                  >
+                    PLATFORM EDGE • YELLOW SAFETY LINE
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
       {/* MULTI-PASSENGER + PAYMENT MODAL */}
-      {/* MULTI-PASSENGER + PAYMENT MODAL */}
+      
       {bookingContext && (
         <div className="modal-overlay no-print">
           <div className="modal-card modal-wide modal-animate">
