@@ -57,7 +57,10 @@ function App() {
 
   // Train Schedule Modal
   const [scheduleTrain, setScheduleTrain] = useState(null);
-
+// Live Train Running Status Modal
+  const [liveTrain, setLiveTrain] = useState(null);
+  const [liveProgress, setLiveProgress] = useState(38);
+  const [liveDelayMins, setLiveDelayMins] = useState(0);
   // Multi-Passenger + Payment Modal
   const [bookingContext, setBookingContext] = useState(null);
   const [bookingStep, setBookingStep] = useState(1);
@@ -669,6 +672,40 @@ function App() {
                             >
                               Route & Timings
                             </button>
+                            <button
+                      type="button"
+                      onClick={() => {
+                        setLiveTrain(train);
+                        setLiveProgress(38);
+                        setLiveDelayMins(
+                          ['VANDE BHARAT', 'SHATABDI', 'RAJDHANI'].includes(train.trainType) ? 0 : 8
+                        );
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        background: 'rgba(16, 185, 129, 0.12)',
+                        color: '#10b981',
+                        fontWeight: 600,
+                        fontSize: '0.85rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          background: '#10b981',
+                          display: 'inline-block',
+                        }}
+                      />
+                      Live Status
+                    </button>
                           </div>
                         </div>
 
@@ -942,7 +979,249 @@ function App() {
           </div>
         </div>
       )}
+      
 
+      {/* LIVE TRAIN RUNNING STATUS MODAL */}
+      {liveTrain &&
+        (() => {
+          const stops = liveTrain.route || [];
+          const totalStops = stops.length;
+          const activeIdx = Math.min(
+            totalStops - 1,
+            Math.floor((liveProgress / 100) * (totalStops - 1))
+          );
+          const currentStop = stops[activeIdx] || {};
+          const nextStop = stops[activeIdx + 1];
+          const startDist = stops[0]?.dist || 0;
+
+          const addDelay = (timeStr, delay) => {
+            if (!timeStr || timeStr === 'Start' || timeStr === 'End' || !timeStr.includes(':')) {
+              return timeStr;
+            }
+            const [h, m] = timeStr.split(':').map(Number);
+            const total = (h * 60 + m + delay) % (24 * 60);
+            return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+          };
+
+          return (
+            <div
+              onClick={(e) => e.target === e.currentTarget && setLiveTrain(null)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(2, 6, 23, 0.78)',
+                backdropFilter: 'blur(6px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+                zIndex: 1000,
+              }}
+            >
+              <div
+                style={{
+                  background: '#0f172a',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  borderRadius: '16px',
+                  width: '100%',
+                  maxWidth: '580px',
+                  maxHeight: '88vh',
+                  overflowY: 'auto',
+                  padding: '22px',
+                  color: '#f8fafc',
+                  boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          background: '#1d4ed8',
+                          color: '#fff',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                        }}
+                      >
+                        {liveTrain.number}
+                      </span>
+                      <span
+                        style={{
+                          background: liveDelayMins === 0 ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.16)',
+                          color: liveDelayMins === 0 ? '#10b981' : '#f59e0b',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                        }}
+                      >
+                        {liveDelayMins === 0 ? '● ON TIME' : `● DELAYED BY ${liveDelayMins} MIN`}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: '8px 0 2px', fontSize: '1.2rem' }}>{liveTrain.name}</h3>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8' }}>
+                      {liveTrain.fromName} ({liveTrain.fromCode}) → {liveTrain.toName} ({liveTrain.toCode})
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLiveTrain(null)}
+                    style={{
+                      background: 'rgba(148, 163, 184, 0.12)',
+                      border: 'none',
+                      color: '#cbd5e1',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '1rem',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '16px',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, rgba(16,185,129,0.14), rgba(37,99,235,0.14))',
+                    border: '1px solid rgba(16,185,129,0.3)',
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: '#34d399' }}>
+                    🚆 {liveProgress >= 100
+                      ? `Arrived at Destination: ${currentStop.name} (${currentStop.code})`
+                      : `Crossed ${currentStop.name} (${currentStop.code})`}
+                  </div>
+                  <div style={{ color: '#cbd5e1', fontSize: '0.8rem', marginTop: '3px' }}>
+                    {nextStop
+                      ? `Next Stop: ${nextStop.name} (${nextStop.code}) • Platform #${(activeIdx % 4) + 1}`
+                      : 'Journey Completed • All coaches terminated safely'}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    background: '#1e293b',
+                    border: '1px solid rgba(148,163,184,0.14)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
+                    <span>Live GPS Progress Simulator ({liveProgress}%)</span>
+                    <button
+                      type="button"
+                      onClick={() => setLiveDelayMins((d) => (d === 0 ? 12 : 0))}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid rgba(148,163,184,0.3)',
+                        color: '#e2e8f0',
+                        borderRadius: '5px',
+                        padding: '1px 8px',
+                        fontSize: '0.72rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Toggle Delay
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={liveProgress}
+                    onChange={(e) => setLiveProgress(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                  />
+                </div>
+
+                <div style={{ marginTop: '18px', display: 'flex', flexDirection: 'column' }}>
+                  {stops.map((stop, idx) => {
+                    const isPassed = idx <= activeIdx;
+                    const isCurrent = idx === activeIdx;
+                    const relDist = Math.abs((stop.dist || 0) - startDist);
+                    const schedTime = idx === 0 ? liveTrain.departure : stop.arr === 'End' ? liveTrain.arrival : stop.arr;
+                    const etaTime = addDelay(schedTime, liveDelayMins);
+
+                    return (
+                      <div
+                        key={stop.code}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '64px 28px 1fr auto',
+                          alignItems: 'stretch',
+                          minHeight: '58px',
+                        }}
+                      >
+                        <div style={{ textAlign: 'right', paddingRight: '10px', fontSize: '0.8rem' }}>
+                          <div style={{ fontWeight: 700, color: isPassed ? '#f8fafc' : '#94a3b8' }}>{etaTime}</div>
+                          {liveDelayMins > 0 && schedTime !== etaTime && (
+                            <div style={{ fontSize: '0.7rem', color: '#64748b', textDecoration: 'line-through' }}>
+                              {schedTime}
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <div
+                            style={{
+                              width: isCurrent ? '16px' : '11px',
+                              height: isCurrent ? '16px' : '11px',
+                              borderRadius: '50%',
+                              background: isCurrent ? '#10b981' : isPassed ? '#3b82f6' : '#334155',
+                              border: isCurrent ? '3px solid rgba(16,185,129,0.35)' : '2px solid #0f172a',
+                              zIndex: 2,
+                              marginTop: '3px',
+                            }}
+                          />
+                          {idx < totalStops - 1 && (
+                            <div
+                              style={{
+                                width: '3px',
+                                flex: 1,
+                                background: idx < activeIdx ? '#3b82f6' : 'rgba(148,163,184,0.2)',
+                                margin: '2px 0',
+                              }}
+                            />
+                          )}
+                        </div>
+
+                        <div style={{ paddingLeft: '10px', paddingBottom: '14px' }}>
+                          <div style={{ fontWeight: isCurrent ? 700 : 600, fontSize: '0.9rem', color: isCurrent ? '#34d399' : '#f1f5f9' }}>
+                            {stop.name}{' '}
+                            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 500 }}>({stop.code})</span>
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                            {relDist} km • PF #{(idx % 4) + 1}
+                          </div>
+                        </div>
+
+                        <div style={{ fontSize: '0.72rem', fontWeight: 600, paddingTop: '2px' }}>
+                          {isCurrent ? (
+                            <span style={{ color: '#10b981' }}>● LIVE HERE</span>
+                          ) : isPassed ? (
+                            <span style={{ color: '#60a5fa' }}>Departed</span>
+                          ) : (
+                            <span style={{ color: '#64748b' }}>Upcoming</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* MULTI-PASSENGER + PAYMENT MODAL */}
       {/* MULTI-PASSENGER + PAYMENT MODAL */}
       {bookingContext && (
         <div className="modal-overlay no-print">
