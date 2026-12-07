@@ -1256,9 +1256,9 @@ function App() {
               </div>
             </div>
           );
-        })()}
+        
 
-      );
+      
         })()}
 
       {/* COACH POSITION & PLATFORM RAKE GUIDE MODAL */}
