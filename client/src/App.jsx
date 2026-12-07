@@ -147,6 +147,36 @@ function App() {
         setAvailableTrains([]);
         return;
       }
+
+      if (Array.isArray(data) && data.length > 0) {
+        setAvailableTrains(data);
+        return;
+      }
+
+      // Direct train nahi mili toh 1-Stop Via Junction trains search karein
+      const hubs = ['NDLS', 'JP', 'BPL', 'CNB', 'MMCT', 'ADI'].filter(
+        (h) => h !== fromCode && h !== toCode
+      );
+      for (const hub of hubs) {
+        const [r1, r2] = await Promise.all([
+          fetch(`${API_BASE}/trains/search?from=${fromCode}&to=${hub}&quota=${quota}`),
+          fetch(`${API_BASE}/trains/search?from=${hub}&to=${toCode}&quota=${quota}`),
+        ]);
+        if (r1.ok && r2.ok) {
+          const leg1 = await r1.json();
+          const leg2 = await r2.json();
+          if (leg1.length > 0 && leg2.length > 0) {
+            setAvailableTrains([
+              ...leg1.map((t) => ({ ...t, name: `${t.name} [Via ${hub} • Leg 1]` })),
+              ...leg2.map((t) => ({ ...t, name: `${t.name} [Via ${hub} • Leg 2]` })),
+            ]);
+            return;
+          }
+        }
+      }
+      setAvailableTrains([]);
+        return;
+      }
       setAvailableTrains(data);
     } catch (err) {
       setError('Unable to connect to the server. Ensure the backend is running on port 5001.');
@@ -271,7 +301,25 @@ function App() {
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || 'Booking failed. Please try again.');
+        const msg = data.message || 'Booking failed. Please try again.';
+        if (
+          res.status === 401 ||
+          res.status === 403 ||
+          res.status === 404 ||
+          /failed to book|token|session|user|unauthorized/i.test(msg)
+        ) {
+          localStorage.removeItem('railx_user');
+          localStorage.removeItem('railx_token');
+          setUser(null);
+          setToken('');
+          setBookingContext(null);
+          setIsProcessingPay(false);
+          setIsRegisterMode(false);
+          setAuthError('Session expired after server update. Please Sign In again.');
+          setShowAuthModal(true);
+          return;
+        }
+        alert(msg);
         setIsProcessingPay(false);
         return;
       }
@@ -649,10 +697,24 @@ function App() {
 
                 {filteredTrains.length === 0 ? (
                   <div className="empty-state">
-                    <p>
-                      No direct trains found on this corridor. Try one of the{' '}
-                      <strong>Trending Corridors</strong> above (e.g., JP → NDLS or MMCT → NDLS).
+                    <p style={{ marginBottom: '12px' }}>
+                      No direct or 1-stop connecting trains found right now (or the live server is waking up from sleep).
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => handleSearch()}
+                      style={{
+                        padding: '9px 18px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(59, 130, 246, 0.5)',
+                        background: 'rgba(59, 130, 246, 0.16)',
+                        color: '#60a5fa',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🔄 Wake Server & Retry Search
+                    </button>
                   </div>
                 ) : (
                   <div className="train-list">
